@@ -6,7 +6,7 @@
 <a href='https://arxiv.org/abs/2608.23329'><img src='https://img.shields.io/badge/Arxiv-2608.23329-red'></a>
 <a href='https://github.com/Liuwq-bit/VideoRover'><img src='https://img.shields.io/badge/Code-Github-blue?logo=github'></a>
 <br>
-<a href='https://huggingface.co/'><img src='https://img.shields.io/badge/Model-VideoRover-orange'></a>
+<a href='https://huggingface.co/Kling-Keye-Official/VideoRover'><img src='https://img.shields.io/badge/Model-VideoRover-orange'></a>
 <a href='https://huggingface.co/datasets/Kling-Keye-Official/VideoRover'><img src='https://img.shields.io/badge/Dataset-SFT & RL-yellow'></a>
 <a href='https://huggingface.co/datasets/Kling-Keye-Official/VideoRover-Bench'><img src='https://img.shields.io/badge/Benchmark-VideoRover Bench-blue'></a>
 
@@ -24,6 +24,7 @@
 
 - [x] Release training data
 - [x] Release VideoRover-Bench
+- [x] Release model weights
 - [ ] Release training code
 - [ ] Release evaluation code
-- [ ] Release model weights
+
