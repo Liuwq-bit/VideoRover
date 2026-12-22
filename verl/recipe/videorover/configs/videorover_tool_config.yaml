@@ -1,0 +1,80 @@
+tools:
+  - class_name: "verl.tools.videorover.VIDEOROVERCropVideoTool"
+    config:
+      num_workers: 8
+      rate_limit: 8
+      timeout: 60
+      crop_fps: 2.0
+      max_crop_frames: 32
+      max_frame_width: 448
+      max_frame_height: 448
+      type: native
+    tool_schema:
+      type: "function"
+      function:
+        name: "crop_video"
+        description: "Crop a video segment by specifying start and end times in seconds. Returns sampled frames from the selected segment."
+        parameters:
+          type: "object"
+          properties:
+            start_time:
+              type: "number"
+              description: "The start time in seconds of the segment to crop. Must be >= 0."
+            end_time:
+              type: "number"
+              description: "The end time in seconds of the segment to crop. Must be greater than start_time."
+          required: ["start_time", "end_time"]
+
+  - class_name: "verl.tools.videorover.TextSearchTool"
+    config:
+      timeout: 60
+      type: native
+    tool_schema:
+      type: "function"
+      function:
+        name: "text_search"
+        description: "Search the web for factual information, names, dates, entities, or background knowledge."
+        parameters:
+          type: "object"
+          properties:
+            query:
+              type: "string"
+              description: "The web search query."
+          required: ["query"]
+
+  - class_name: "verl.tools.videorover.ImageSearchTool"
+    config:
+      timeout: 120
+      type: native
+    tool_schema:
+      type: "function"
+      function:
+        name: "image_search"
+        description: "Extract a frame from the current video at a timestamp, upload it to OSS, perform reverse image search, and summarize useful webpages."
+        parameters:
+          type: "object"
+          properties:
+            timestamp:
+              type: "number"
+              description: "The timestamp in seconds of the video frame to search."
+          required: ["timestamp"]
+
+  - class_name: "verl.tools.videorover.VisitTool"
+    config:
+      timeout: 120
+      type: native
+    tool_schema:
+      type: "function"
+      function:
+        name: "visit"
+        description: "Open one or more webpages and extract information relevant to the user goal."
+        parameters:
+          type: "object"
+          properties:
+            url:
+              type: "array"
+              description: "A URL string or list of URL strings to visit."
+            goal:
+              type: "string"
+              description: "The specific information to verify or extract from the webpages."
+          required: ["url", "goal"]
