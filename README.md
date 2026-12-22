@@ -15,6 +15,7 @@
 
 ## Updates
 
+- [2026/12/20] We released the [model weights](https://huggingface.co/Kling-Keye-Official/VideoRover).
 - [2026/12/17] 🎉🎉🎉 VideoRover has been accepted to **ICLR 2027**! Code and models will be released soon. Stay tuned!
 - [2026/11/22] We updated our [project page](https://liuwq-bit.github.io/VideoRover).
 - [2026/11/21] We released the [training data](https://huggingface.co/datasets/Kling-Keye-Official/VideoRover) and [VideoRover-Bench](https://huggingface.co/datasets/Kling-Keye-Official/VideoRover-Bench).
