@@ -273,7 +273,7 @@ def _crop_config() -> dict:
 
 def _cache_dir() -> Path:
     load_env_file()
-    cache_dir = Path(os.getenv("SEARCH_CACHE_DIR", ".search_cache"))
+    cache_dir = Path(os.getenv("SEARCH_CACHE_DIR") or ROOT / ".search_cache")
     if not cache_dir.is_absolute():
         cache_dir = Path.cwd() / cache_dir
     cache_dir.mkdir(parents=True, exist_ok=True)

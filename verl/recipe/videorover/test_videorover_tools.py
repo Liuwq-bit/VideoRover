@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from utils.env import load_env_file  # noqa: E402
+from utils.tools import _cache_dir  # noqa: E402
 from utils.judge_prompt import SYSTEM_MESSAGE, get_judge_prompt  # noqa: E402
 
 
@@ -455,10 +456,9 @@ async def run_one(tool_name: str, args: argparse.Namespace) -> bool:
 
 async def run_async(args: argparse.Namespace) -> int:
     load_env_file(args.env_file or None)
-    os.environ.setdefault("SEARCH_CACHE_DIR", str(VERL_ROOT / ".search_cache"))
     print(f"[CWD] {Path.cwd()}")
     print(f"[VERL_ROOT] {VERL_ROOT}")
-    print(f"[SEARCH_CACHE_DIR] {os.environ.get('SEARCH_CACHE_DIR')}")
+    print(f"[SEARCH_CACHE_DIR] {_cache_dir()}")
 
     tools = (
         ["extract", "judge", "crop_video", "text_search", "image_search", "visit"]

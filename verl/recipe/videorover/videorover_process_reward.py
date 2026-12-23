@@ -91,7 +91,7 @@ class JudgeConfig:
     api_key: str = ""
     model: str = "/model/DeepSeek-V3"
     temperature: float = 0.1
-    max_tokens: int = 4096
+    max_tokens: int = 500
     timeout: float = 60.0
 
     @classmethod
@@ -102,7 +102,7 @@ class JudgeConfig:
             api_key=os.getenv("JUDGE_API_KEY", os.getenv("LLM_API_KEY", "")),
             model=os.getenv("JUDGE_MODEL", "/model/DeepSeek-V3"),
             temperature=float(os.getenv("JUDGE_TEMPERATURE", "0.1")),
-            max_tokens=int(os.getenv("JUDGE_MAX_TOKENS", "4096")),
+            max_tokens=int(os.getenv("JUDGE_MAX_TOKENS", "500")),
             timeout=float(os.getenv("JUDGE_TIMEOUT", "60")),
         )
 

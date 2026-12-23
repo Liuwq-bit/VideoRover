@@ -43,7 +43,7 @@ class JudgeConfig:
     api_key: str = ""
     model: str = DEFAULT_JUDGE_MODEL
     temperature: float = 0.1
-    max_tokens: int = 4096
+    max_tokens: int = 500
 
     @classmethod
     def from_env(cls) -> JudgeConfig:
@@ -52,7 +52,7 @@ class JudgeConfig:
             api_key=os.getenv("JUDGE_API_KEY", ""),
             model=os.getenv("JUDGE_MODEL", DEFAULT_JUDGE_MODEL),
             temperature=float(os.getenv("JUDGE_TEMPERATURE", "0.1")),
-            max_tokens=int(os.getenv("JUDGE_MAX_TOKENS", "4096")),
+            max_tokens=int(os.getenv("JUDGE_MAX_TOKENS", "500")),
         )
 
 
