@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,15 +30,22 @@ from verl.utils.dataset.rl_dataset import RLHFDataset
 from verl.utils.dataset.vision_utils import process_video
 from verl.utils.model import compute_position_id_with_mask
 
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from utils.env import load_env_file  # noqa: E402
+from utils.judge_prompt import SYSTEM_MESSAGE, get_judge_prompt  # noqa: E402
+
+
 logger = logging.getLogger(__name__)
 
 
-SYSTEM_MESSAGE = """You are an expert answer evaluator with strong analytical capabilities.
+PROCESS_SYSTEM_MESSAGE = """You are an expert answer evaluator with strong analytical capabilities.
 Your role is to carefully analyze and compare answers using a systematic evaluation framework.
 You should apply critical thinking to determine correctness based on semantic equivalence and factual accuracy,
 rather than relying solely on exact textual matching. Return only the requested JSON object."""
 
-_ENV_LOADED = False
 _JUDGE_CLIENT = None
 _JUDGE_CLIENT_KEY: tuple[Any, ...] | None = None
 _JUDGE_CLIENT_LOCK = threading.Lock()
@@ -75,92 +83,6 @@ def get_reward_judge_executor() -> concurrent.futures.ThreadPoolExecutor:
                 thread_name_prefix="videorover-reward-judge",
             )
         return _REWARD_JUDGE_EXECUTOR
-
-
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
-def _clean_env_value(value: str) -> str:
-    value = value.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
-        value = value[1:-1]
-    return value.strip()
-
-
-def load_env_file(path: str | None = None) -> None:
-    """Load project .env values without overriding existing environment vars."""
-    global _ENV_LOADED
-    if _ENV_LOADED and path is None:
-        return
-
-    env_paths: list[Path] = []
-    if path:
-        env_paths.append(Path(path))
-    else:
-        if os.getenv("VIDEOROVER_ENV_FILE"):
-            env_paths.append(Path(os.environ["VIDEOROVER_ENV_FILE"]))
-        env_paths.extend([Path.cwd() / ".env", _repo_root() / ".env"])
-
-    seen: set[Path] = set()
-    for env_path in env_paths:
-        try:
-            env_path = env_path.expanduser().resolve()
-        except OSError:
-            continue
-        if env_path in seen or not env_path.exists():
-            continue
-        seen.add(env_path)
-        try:
-            with env_path.open(encoding="utf-8") as f:
-                for raw_line in f:
-                    line = raw_line.strip()
-                    if not line or line.startswith("#") or "=" not in line:
-                        continue
-                    if line.startswith("export "):
-                        line = line[len("export ") :].strip()
-                    key, value = line.split("=", 1)
-                    key = key.strip()
-                    value = _clean_env_value(value)
-                    if key and key not in os.environ:
-                        os.environ[key] = value
-        except OSError as exc:
-            logger.warning("Failed to read env file %s: %s", env_path, exc)
-
-    if path is None:
-        _ENV_LOADED = True
-
-
-def get_judge_prompt(question: str, standard_answer: str, model_answer: str) -> str:
-    return f"""You are an expert answer evaluator. Your task is to determine whether a model's answer is correct by comparing it with a standard answer.
-
-Question: {question}
-
-Standard Answer: {standard_answer}
-
-Model Answer: {model_answer}
-
-Evaluation framework:
-1. Identify whether the answer is numerical, categorical, descriptive, or a combination.
-2. Extract the essential information in both answers, ignoring formatting and non-essential wording.
-3. Assess semantic equivalence:
-   - For numerical answers, compare value, unit, precision, and representation.
-   - For categorical answers, check whether they refer to the same entity or concept.
-   - For descriptive answers, check whether the same key information is conveyed.
-4. Check completeness. Missing critical information should make the answer incorrect.
-5. Check contextual relevance to the question.
-
-Decision principles:
-- Prioritize semantic correctness over exact text matching.
-- Allow reasonable variations in format, units, spelling, and expression.
-- Be strict about factual accuracy and completeness.
-- Distinguish related but different entities.
-
-Output valid JSON only:
-{{
-  "is_correct": true/false
-}}
-"""
 
 
 @dataclass(frozen=True)
@@ -884,7 +806,7 @@ def judge_process_quality(
             response = client.chat.completions.create(
                 model=cfg.model,
                 messages=[
-                    {"role": "system", "content": SYSTEM_MESSAGE},
+                    {"role": "system", "content": PROCESS_SYSTEM_MESSAGE},
                     {"role": "user", "content": prompt},
                 ],
                 temperature=cfg.temperature,

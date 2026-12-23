@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Smoke-test VIDEOROVER tools from the current verl_qwen3vl project.
+"""Smoke-test VIDEOROVER tools for RL training.
 
 Run from the repository root on the server:
 
-    python recipe/videorover/test_videorover_tools.py --tool all --video /path/to/video.mp4
+    python verl/recipe/videorover/test_videorover_tools.py --tool all --video /path/to/video.mp4
 
 The script reads `.env` from the current project root and uses `.search_cache`
 through the tool implementations.
@@ -22,30 +22,15 @@ from pathlib import Path
 from typing import Any
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+ROOT = Path(__file__).resolve().parents[3]
+VERL_ROOT = ROOT / "verl"
+if str(VERL_ROOT) not in sys.path:
+    sys.path.insert(0, str(VERL_ROOT))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-
-def load_env(path: Path) -> None:
-    if not path.exists():
-        print(f"[ENV] not found: {path}")
-        return
-    loaded = 0
-    with path.open(encoding="utf-8") as f:
-        for raw_line in f:
-            line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            if line.startswith("export "):
-                line = line[len("export ") :].strip()
-            key, value = line.split("=", 1)
-            key = key.strip()
-            value = value.strip().strip('"').strip("'")
-            if key and key not in os.environ:
-                os.environ[key] = value
-                loaded += 1
-    print(f"[ENV] loaded {loaded} vars from {path}")
+from utils.env import load_env_file  # noqa: E402
+from utils.judge_prompt import SYSTEM_MESSAGE, get_judge_prompt  # noqa: E402
 
 
 def preview(value: Any, limit: int = 2000) -> str:
@@ -125,44 +110,6 @@ def extract_json_object(text: str) -> dict[str, Any] | None:
                 return None
     return None
 
-
-SYSTEM_MESSAGE = """You are an expert answer evaluator with strong analytical capabilities.
-Your role is to carefully analyze and compare answers using a systematic evaluation framework.
-You should apply critical thinking to determine correctness based on semantic equivalence and factual accuracy,
-rather than relying solely on exact textual matching. Always provide clear, detailed reasoning for your judgments."""
-
-
-def get_judge_prompt(question: str, standard_answer: str, model_answer: str) -> str:
-    return f"""You are an expert answer evaluator. Your task is to determine whether a model's answer is correct by comparing it with a standard answer.
-
-Question: {question}
-
-Standard Answer: {standard_answer}
-
-Model Answer: {model_answer}
-
-Evaluation framework:
-1. Identify whether the answer is numerical, categorical, descriptive, or a combination.
-2. Extract the essential information in both answers, ignoring formatting and non-essential wording.
-3. Assess semantic equivalence:
-   - For numerical answers, compare value, unit, precision, and representation.
-   - For categorical answers, check whether they refer to the same entity or concept.
-   - For descriptive answers, check whether the same key information is conveyed.
-4. Check completeness. Missing critical information should make the answer incorrect.
-5. Check contextual relevance to the question.
-
-Decision principles:
-- Prioritize semantic correctness over exact text matching.
-- Allow reasonable variations in format, units, spelling, and expression.
-- Be strict about factual accuracy and completeness.
-- Distinguish related but different entities.
-
-Output valid JSON only:
-{{
-  "is_correct": true/false,
-  "reasoning": "Detailed reasoning in English"
-}}
-"""
 
 
 def ensure_ray(args: argparse.Namespace) -> None:
@@ -507,10 +454,10 @@ async def run_one(tool_name: str, args: argparse.Namespace) -> bool:
 
 
 async def run_async(args: argparse.Namespace) -> int:
-    load_env(Path(args.env_file) if args.env_file else REPO_ROOT / ".env")
-    os.environ.setdefault("SEARCH_CACHE_DIR", str(REPO_ROOT / ".search_cache"))
+    load_env_file(args.env_file or None)
+    os.environ.setdefault("SEARCH_CACHE_DIR", str(VERL_ROOT / ".search_cache"))
     print(f"[CWD] {Path.cwd()}")
-    print(f"[REPO_ROOT] {REPO_ROOT}")
+    print(f"[VERL_ROOT] {VERL_ROOT}")
     print(f"[SEARCH_CACHE_DIR] {os.environ.get('SEARCH_CACHE_DIR')}")
 
     tools = (

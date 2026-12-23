@@ -29,7 +29,7 @@ actor_rollout_ref:
       max_parallel_calls: 1
       max_tool_response_length: 8192
       tool_response_truncate_side: middle
-      tool_config_path: "recipe/videorover/configs/videorover_tool_config.yaml"
+      tool_config_path: "../utils/videorover_tool_config.yaml"
 
 custom_reward_function:
   path: "recipe/videorover/videorover.py"

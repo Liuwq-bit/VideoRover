@@ -136,7 +136,6 @@ PYTHONUNBUFFERED=1 python3 -m verl.trainer.main_ppo \
     actor_rollout_ref.rollout.multi_turn.max_user_turns=25 \
     actor_rollout_ref.rollout.multi_turn.max_parallel_calls=1 \
     actor_rollout_ref.rollout.multi_turn.max_tool_response_length=8192 \
-    actor_rollout_ref.rollout.multi_turn.tool_config_path=recipe/videorover/configs/videorover_tool_config.yaml \
     trainer.critic_warmup=0 \
     trainer.logger=['console','tensorboard'] \
     trainer.rollout_data_dir=${SAVE_CHECKPOINT_DIR}/${PROJECT_NAME}/${EXPERIMENT_NAME}/rollout_data \

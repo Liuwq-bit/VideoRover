@@ -15,9 +15,10 @@
 
 ## Updates
 
+- [2026/12/23] We released the evaluation code.
 - [2026/12/22] We released the training code.
 - [2026/12/20] We released the [model weights](https://huggingface.co/Kling-Keye-Official/VideoRover).
-- [2026/12/17] 🎉🎉🎉 VideoRover has been accepted to **ICLR 2027**! Code and models will be released soon. Stay tuned!
+- [2026/12/17] 🎉🎉🎉 VideoRover has been accepted to **ICLR 2027**!
 - [2026/11/22] We updated our [project page](https://liuwq-bit.github.io/VideoRover).
 - [2026/11/21] We released the [training data](https://huggingface.co/datasets/Kling-Keye-Official/VideoRover) and [VideoRover-Bench](https://huggingface.co/datasets/Kling-Keye-Official/VideoRover-Bench).
 - [2026/08/25] We released our [paper](https://arxiv.org/abs/2608.23329) and [project page](https://liuwq-bit.github.io/VideoRover).
@@ -28,7 +29,7 @@
 - [x] Release VideoRover-Bench
 - [x] Release model weights
 - [x] Release training code
-- [ ] Release evaluation code
+- [x] Release evaluation code
 
 ## Installation
 
@@ -134,7 +135,7 @@ SFT checkpoints are saved under `sft/ckpt/sft_qwen3vl_8b_megatron/`. Choose one 
 
 #### Tool configuration
 
-Configure the following services before starting Ray.
+RL training and evaluation use the same [root `.env`](.env) and [tool configuration](utils/videorover_tool_config.yaml). The latter defines the tools and the frame sampling settings for `crop_video`. Configure the services below before starting Ray or running evaluation.
 
 | Service | Setup |
 | --- | --- |
@@ -146,7 +147,13 @@ Configure the following services before starting Ray.
 
 Image search uploads video frames to OSS and sends unsigned URLs to Serper. Allow anonymous reads only for frames you intend to share. The example below uses the Singapore endpoint.
 
-Set the following variables on each training node. The repository tracks `verl/.env`, so keep real credentials in environment variables or a private file outside the repository. To use a private file, export `VIDEOROVER_ENV_FILE` with its absolute path before starting Ray.
+The repository tracks `.env` as a public template. Keep credentials in shell variables or a private file outside the repository. Set the following on each node before starting Ray or evaluation. Shell variables take precedence over the private file, which overrides the repository defaults.
+
+```bash
+export VIDEOROVER_ENV_FILE=/absolute/path/to/private.env
+```
+
+Example private file
 
 ```dotenv
 SERP_API_KEY=<your-serper-api-key>
@@ -168,18 +175,18 @@ JUDGE_MODEL=gpt-4o-mini
 
 ##### Webpage summarization
 
-**RL training requires this service.** The `visit` tool uses Qwen3-VL-30B-A3B-Instruct to extract evidence and summarize webpages for the current search goal.
+**RL training and evaluation require this service.** The `visit` tool uses Qwen3-VL-30B-A3B-Instruct to extract evidence and summarize webpages for the current search goal.
 
-On the inference host, reserve one GPU outside the training pool. Run the [deployment script](verl/recipe/videorover/extract_model.sh) with the index of that GPU.
+On the inference host, reserve one GPU outside the training pool. Run the [deployment script](utils/extract_model.sh) with the index of that GPU.
 
 ```bash
 conda activate videorover_sft
-CUDA_VISIBLE_DEVICES=0 bash verl/recipe/videorover/extract_model.sh
+CUDA_VISIBLE_DEVICES=0 bash utils/extract_model.sh
 ```
 
-The script uses ms-swift with the vLLM backend and loads `Qwen/Qwen3-VL-30B-A3B-Instruct` by default. Set `MODEL_PATH` to use a local checkpoint. Keep the service running throughout RL training and restrict access to port `8101` to the training nodes.
+The script uses ms-swift with the vLLM backend and loads `Qwen/Qwen3-VL-30B-A3B-Instruct` by default. Set `MODEL_PATH` to use a local checkpoint. Keep the service running throughout the run and restrict access to port `8101` to the nodes that need it.
 
-Add both variables to the same configuration on every RL node. Replace `10.0.0.2` with the inference host's private IP address. The tool appends `/v1/chat/completions` to the base URL.
+For a remote service, add both variables to the private configuration on each client node. Replace `10.0.0.2` with the inference host's private IP address. The tool appends `/v1/chat/completions` to the base URL.
 
 ```dotenv
 EXTRACT_URL=http://10.0.0.2:8101
@@ -217,9 +224,59 @@ REF_MODEL_PATH=/absolute/path/to/sft/checkpoint \
 
 By default, RL checkpoints and logs are saved under `verl/ckpt/`. Set `SAVE_CHECKPOINT_DIR` to change the output directory.
 
+## Evaluation
+
+Run these commands from the repository root in the [SFT environment](#sft-environment).
+
+```bash
+conda activate videorover_sft
+pip install openai httpx oss2 requests pillow av decord qwen-vl-utils tqdm pyyaml
+```
+
+### Benchmark data
+
+| Benchmark | Annotations | Videos | Evaluation |
+| --- | --- | --- | --- |
+| [VideoDR](https://huggingface.co/datasets/Yu2020/VideoDR) | Save [VideoDR.csv](https://huggingface.co/datasets/Yu2020/VideoDR/blob/main/VideoDR.csv) as `eval/data/videodr/VideoDR.csv` | Extract [video.zip](https://huggingface.co/datasets/Yu2020/VideoDR/blob/main/video.zip) into `eval/data/videodr/video/` | 100 questions, overall accuracy |
+| [VideoRover-Bench](https://huggingface.co/datasets/Kling-Keye-Official/VideoRover-Bench) | Save [bench_data.jsonl](https://huggingface.co/datasets/Kling-Keye-Official/VideoRover-Bench/blob/main/bench_data.jsonl) as `eval/data/videorover-bench/bench_data.jsonl` | Extract all [video archives](https://huggingface.co/datasets/Kling-Keye-Official/VideoRover-Bench/tree/main/video) so the MP4 files are in `eval/data/videorover-bench/video/` | 300 questions, overall and grouped accuracy |
+
+### Configuration and deployment
+
+Use the [shared tool configuration](#tool-configuration) and judge credentials above. The defaults in [`.env`](.env) target local inference servers on ports `8000`–`8006` and the summarization service on port `8101`. Override `VLLM_BASE_URLS` and `VLLM_MODEL` if your deployment differs.
+
+Start the [webpage summarization service](#webpage-summarization) on GPU 7 and the 64-frame inference servers on GPUs 0–6 in separate terminals. Activate `videorover_sft` in each terminal.
+
+```bash
+CUDA_VISIBLE_DEVICES=7 bash utils/extract_model.sh
+```
+
+```bash
+bash eval/deploy_64.sh
+```
+
+### Inference and scoring
+
+Once the servers are ready, run the commands for your benchmark. Use `--resume` to skip completed predictions.
+
+**VideoDR** uses the first 100 questions in CSV order. Read the overall accuracy in `eval/outputs/videodr/judge_report.txt`.
+
+```bash
+python eval/eval.py --dataset videodr --resume
+python eval/judge_by_gpt.py --dataset videodr
+```
+
+**VideoRover-Bench** reports overall accuracy in `eval/outputs/judge_report.txt` and accuracy by video length and difficulty in `eval/outputs/trajectories_judge_accuracy_by_bins.json`.
+
+```bash
+python eval/eval.py --dataset videorover-bench --resume
+python eval/judge_by_gpt.py --dataset videorover-bench
+python eval/summarize_judge_by_bins.py --dataset videorover-bench
+```
+
 ## Acknowledgements
 
 We thank the teams behind [ms-swift](https://github.com/modelscope/ms-swift), [verl](https://github.com/verl-project/verl), and [vLLM](https://github.com/vllm-project/vllm) for their open-source contributions.
+
 We used [Vision-DeepResearch](https://github.com/Osilly/Vision-DeepResearch) as a reference when implementing VideoRover's tools.
 
 ## Citation
